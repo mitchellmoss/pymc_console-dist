@@ -44,5 +44,91 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      (function injectGpsMenuItem() {
+        const SOURCE_ROUTES = ["/settings", "/system", "/configuration"];
+        const GPS_ROUTE = "/gps";
+        const ICON_PATH =
+          '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 21s-7-4.35-7-10a7 7 0 1114 0c0 5.65-7 10-7 10z"></path><circle cx="12" cy="11" r="2.5"></circle>';
+
+        function updateLabel(link) {
+          const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT, null);
+          let textNode = null;
+          while ((textNode = walker.nextNode())) {
+            const raw = textNode.nodeValue || "";
+            const trimmed = raw.trim();
+            if (!trimmed) continue;
+            textNode.nodeValue = raw.replace(trimmed, "GPS Suite");
+            return;
+          }
+          const span = document.createElement("span");
+          span.textContent = "GPS Suite";
+          link.appendChild(span);
+        }
+
+        function updateIcon(link) {
+          const svg = link.querySelector("svg");
+          if (!svg) return;
+          svg.setAttribute("viewBox", "0 0 24 24");
+          svg.innerHTML = ICON_PATH;
+        }
+
+        function findSourceLink() {
+          for (const route of SOURCE_ROUTES) {
+            const link = document.querySelector(`a[href="${route}"]`);
+            if (link) return link;
+          }
+          return null;
+        }
+
+        function removeMenuEntry(link) {
+          const item = link.closest("li");
+          if (item && item.parentElement) {
+            item.remove();
+            return;
+          }
+          link.remove();
+        }
+
+        function normalizeGpsLink(link) {
+          link.setAttribute("href", GPS_ROUTE);
+          link.setAttribute("data-gps-menu-item", "1");
+          link.removeAttribute("aria-current");
+          updateLabel(link);
+          updateIcon(link);
+        }
+
+        function injectIntoSourceLinks() {
+          const gpsLinks = Array.from(document.querySelectorAll(`a[href="${GPS_ROUTE}"], a[data-gps-menu-item="1"]`));
+          if (gpsLinks.length > 0) {
+            const primary = gpsLinks[0];
+            normalizeGpsLink(primary);
+            for (const duplicate of gpsLinks.slice(1)) {
+              if (duplicate === primary) continue;
+              removeMenuEntry(duplicate);
+            }
+            return true;
+          }
+
+          const source = findSourceLink();
+          if (!source || !source.parentElement) return false;
+
+          const gpsLink = source.cloneNode(true);
+          normalizeGpsLink(gpsLink);
+          source.parentElement.insertBefore(gpsLink, source);
+
+          return true;
+        }
+
+        let attempts = 0;
+        const timer = setInterval(function () {
+          attempts += 1;
+          const done = injectIntoSourceLinks();
+          if (done || attempts > 80) {
+            clearInterval(timer);
+          }
+        }, 250);
+      })();
+    </script>
   </body>
 </html>
